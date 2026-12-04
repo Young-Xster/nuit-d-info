@@ -1,0 +1,160 @@
+{
+  "images": [
+    {
+      "picture": "1.jpeg",
+      "title": "North Korea's First Nuclear Test",
+      "year": 2006,
+      "description": "North Korea conducted its first announced underground nuclear test at Punggye-ri. The explosion was relatively small, but it marked the country's entry into the group of states that had tested nuclear weapons and intensified international concern about proliferation."
+    },
+    {
+      "picture": "2.jpeg",
+      "title": "First iPhone Released",
+      "year": 2007,
+      "description": "Apple released the first iPhone in June, combining a mobile phone, music player, and internet access in a touchscreen device. Its design and app-focused platform helped shape the modern smartphone industry and changed how many people communicate and use the web."
+    },
+    {
+      "picture": "3.jpeg",
+      "title": "Global Financial Crisis",
+      "year": 2008,
+      "description": "The collapse of Lehman Brothers in September intensified a global financial crisis rooted in fragile lending and interconnected markets. Credit tightened, economies contracted, and governments intervened to stabilize banks and limit the recession's effects."
+    },
+    {
+      "picture": "4.jpeg",
+      "title": "Barack Obama Elected U.S. President",
+      "year": 2008,
+      "description": "Barack Obama won the U.S. presidential election, becoming the first African American elected to the office. His victory drew record public attention and became a landmark moment in the country's political history."
+    },
+    {
+      "picture": "5.jpeg",
+      "title": "Bitcoin Launched",
+      "year": 2009,
+      "description": "Bitcoin's network began operating in January with the creation of its first block. Introduced under the name Satoshi Nakamoto, it used a decentralized blockchain ledger to enable peer-to-peer digital payments without a central bank."
+    },
+    {
+      "picture": "6.jpeg",
+      "title": "H1N1 Swine Flu Pandemic",
+      "year": 2009,
+      "description": "The new H1N1 influenza strain spread internationally, and the World Health Organization declared a pandemic in June. Countries expanded disease monitoring, public-health messaging, and vaccination efforts as the virus circulated worldwide."
+    },
+    {
+      "picture": "7.jpeg",
+      "title": "Haiti Earthquake",
+      "year": 2010,
+      "description": "A magnitude 7.0 earthquake struck near Port-au-Prince on January 12, destroying homes, hospitals, government buildings, and other vital infrastructure. The disaster caused an immense loss of life, with some estimates exceeding 200,000 deaths, and prompted a major international relief effort."
+    },
+    {
+      "picture": "8.jpeg",
+      "title": "Arab Spring Begins",
+      "year": 2010,
+      "description": "Protests in Tunisia in late 2010 launched a wave of demonstrations that spread across the Middle East and North Africa in 2011. Citizens called for political change, greater freedoms, and better economic conditions; the outcomes varied widely from country to country."
+    },
+    {
+      "picture": "9.jpeg",
+      "title": "Fukushima Nuclear Disaster",
+      "year": 2011,
+      "description": "A powerful earthquake and tsunami disabled power and cooling systems at Japan's Fukushima Daiichi nuclear plant. Reactor meltdowns and radioactive releases led to evacuations, a long cleanup, and renewed global debate over nuclear safety."
+    },
+    {
+      "picture": "10.jpeg",
+      "title": "Syrian Civil War Begins",
+      "year": 2011,
+      "description": "Protests calling for political reform in Syria were met with a violent crackdown and escalated into a prolonged civil war. The conflict caused widespread destruction, mass displacement, and a major refugee crisis across the region and beyond."
+    },
+    {
+      "picture": "Renaissance Crowd with Smartphones and Reactions.png",
+      "title": "Smartphones and Social Media Transform Public Life",
+      "year": 2010,
+      "description": "During the 2010s, smartphones and social platforms changed how people communicated, shared images, and reacted to news. The growing always-connected culture brought people together while raising new questions about privacy, attention, and online influence."
+    },
+    {
+      "picture": "Renaissance Surveillance Revelations.png",
+      "title": "Edward Snowden's Surveillance Revelations",
+      "year": 2013,
+      "description": "In 2013, former intelligence contractor Edward Snowden disclosed documents describing extensive U.S. and allied electronic surveillance programs, including PRISM. The disclosures sparked worldwide debate about privacy, government oversight, and national security."
+    },
+    {
+      "picture": "Paris Climate Agreement_ Earth at a Crossroads.png",
+      "title": "Paris Climate Agreement",
+      "year": 2015,
+      "description": "Nearly 200 parties adopted the Paris Agreement in December, pledging to strengthen action against climate change. The accord set a shared goal of keeping global warming well below 2°C while pursuing efforts to limit it to 1.5°C."
+    },
+    {
+      "picture": "Britannia Amid Britain’s Brexit Divide.png",
+      "title": "Brexit Referendum",
+      "year": 2016,
+      "description": "In a June referendum, voters in the United Kingdom chose to leave the European Union. The result divided public opinion and began a complex political and economic process that culminated in the UK's formal departure in 2020."
+    },
+    {
+      "picture": "Care and Hope in a Pandemic.png",
+      "title": "COVID-19 Pandemic",
+      "year": 2020,
+      "description": "COVID-19 spread worldwide, leading the World Health Organization to characterize the outbreak as a pandemic in March. Health systems faced intense pressure as communities adopted public-health measures, developed vaccines, and adapted daily life."
+    },
+    {
+      "picture": "War-Torn Ukraine_ Mothers and Shadows.png",
+      "title": "Russia's Full-Scale Invasion of Ukraine",
+      "year": 2022,
+      "description": "Russia launched a full-scale invasion of Ukraine in February, escalating the conflict that began in 2014. The war caused widespread destruction and displacement, with millions of people forced to flee their homes."
+    },
+    {
+      "picture": "17.jpeg",
+      "title": "The Day Intelligence Became Cheap",
+      "year": 2031,
+      "description": "Artificial minds became capable of conducting months of complex research in mere hours, allowing small teams or even a lone teenager in a small Tunisian town to achieve breakthroughs once requiring entire institutions. Knowledge ceased to be humanity's greatest limitation, forcing society to question what makes a human exceptional."
+    },
+    {
+      "picture": "18.jpeg",
+      "title": "The Great Displacement",
+      "year": 2033,
+      "description": "Driven by millions of individual decisions as land and coastlines grew uninhabitable, the largest migration of the century reshaped cities and borders worldwide. With the Mediterranean emerging as a defining frontier, humanity realized geography could change faster than civilization could adapt."
+    },
+    {
+      "picture": "19.jpeg",
+      "title": "The First Child Born Beyond Earth",
+      "year": 2038,
+      "description": "The first human child was born in a permanent lunar settlement, never having felt rain or walked beneath an open sky, knowing Earth only as a distant blue sphere. Their arrival sparked unprecedented questions of nationality, citizenship, and what it means to be more than an E#rth sp3c!@$%>..."
+    },
+    {
+      "picture": "20.jpeg",
+      "title": "The Last Great Power Cut",
+      "year": 2035,
+      "description": "A cascading electrical failure swept across major regions in a single summer, halting trains, data centers, and payment networks while forcing hospitals onto emergency power. Exposing how fragile modern civilization's foundations truly were, the blackout sp@rk3d a global r#build of dec3ntr@l!z3d en3rgy 3#!@$%>..."
+    },
+    {
+      "picture": "21.jpeg",
+      "title": "The Death of the First Human Disease",
+      "year": 2036,
+      "description": "Combining AI, genetic engineering, and years of research, scientists permanently eliminated a disease that had haunted humanity for centuries. As other illnesses followed, the world began negotiating with b!0l0gy !ts3lf, asking how much suff3r!ng w@s ev3r 3#!@$%>~*..."
+    },
+    {
+      "picture": "22.jpeg",
+      "title": "The Day Nobody Went to Work",
+      "year": 2038,
+      "description": "As automation absorbed entire industries, societies confronted an economy capable of generating vast wealth without mass human labor. Experiments with universal income and public works grew alongside inequality, forcing humanity to r3th!nk th3 m3@n!ng 0f @ pr0d#ct!v3 l!f3 3#!@$%>▓░..."
+    },
+    {
+      "picture": "23.jpeg",
+      "title": "The Discovery Beneath the Ice",
+      "year": 2040,
+      "description": "Drilling deep beneath Antarctic ice revealed an isolated ecosystem—or a biological signature proving life can emerge in impossible conditions. Even a microscopic organism shattered old assumptions about Earth's hidden b!0sph3r3 @nd hum@n!ty's pl@c3 !n th3 3#!@$%>▓▒░^&*..."
+    },
+    {
+      "picture": "24.jpeg",
+      "title": "The First City That Belongs to Everyone",
+      "year": 2042,
+      "description": "Built from scratch around shared public spaces, renewable energy, and housing as infrastructure rather than speculation, a new experimental city drew millions of visitors. It stood as humanity's boldest attempt to d3l!b3r@t3ly r3d3s!gn c!v!l!z@t!0n fr0m th3 gr0#nd #p 3#!@$%>█▓▒░?/%..."
+    },
+    {
+      "picture": "25.jpeg",
+      "title": "The First Contact That Wasn't Human",
+      "year": 2044,
+      "description": "An international observatory detected a repeating, structured signal that defied known natural processes. No ships arrived in the sky—just a quiet transmission that upended science, religion, and philosophy as th3 #n!v3rs3 st0pp3d f33l!ng 3#!@$%>█▓▒░~^*&%$#..."
+    },
+    {
+      "picture": "26.jpeg",
+      "title": "The Human Declaration",
+      "year": 2046,
+      "description": "After two decades of upheaval, a global movement proposed a shared charter declaring that technology must serve humanity, protecting human dignity, genetic ethics, and freedom in an automated age—a f!rst @tt3mpt t0 d3c!d3 wh@t hum@n!ty w@nts t0 b3c0m3 3#!@$%>█▓▒░@#&*!%$?..."
+    }
+  ]
+}
