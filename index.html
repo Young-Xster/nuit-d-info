@@ -1,0 +1,268 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My first Three.js scene</title>
+    <style>
+      body { margin: 0; background: #f5f5f5; }
+      canvas { display: block; }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#f5f5f5");
+
+      const camera = new THREE.PerspectiveCamera(
+        60,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        100
+      );
+      camera.position.set(0, 1.8, 6);
+      camera.lookAt(0, 0.2, -12);
+      const cameraBaseHeight = camera.position.y;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      function addBox(width, height, depth, material, x, y, z, parent = scene) {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(width, height, depth),
+          material
+        );
+        mesh.position.set(x, y, z);
+        parent.add(mesh);
+        return mesh;
+      }
+
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(9, 52), new THREE.MeshBasicMaterial({
+        color: "#f5f5f5",
+        side: THREE.DoubleSide
+      }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(0, -0.08, -17);
+      scene.add(ground);
+
+      const smoothstep = (edge0, edge1, value) => {
+        const t = THREE.MathUtils.clamp((value - edge0) / (edge1 - edge0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+
+      let randomSeed = 73021;
+      function random() {
+        randomSeed = (Math.imul(randomSeed, 1664525) + 1013904223) >>> 0;
+        return randomSeed / 4294967296;
+      }
+
+      const tileColors = ["#555555", "#777777", "#999999", "#b8b8b8", "#d0d0d0"];
+      for (let i = 0; i < 340; i++) {
+        const x = (random() - 0.5) * 8.5;
+        const z = 3 - random() * 44;
+        const isGlitchBar = i % 5 === 0;
+        const width = isGlitchBar ? 0.35 + random() * 1.1 : 0.08 + random() * 0.55;
+        const depth = isGlitchBar ? 0.025 + random() * 0.09 : 0.06 + random() * 0.42;
+        const visibility = 1 - smoothstep(0.18, 0.94, (3 - z) / 47);
+        const opacity = (0.18 + random() * 0.58) * visibility;
+        const tile = new THREE.Mesh(
+          new THREE.PlaneGeometry(width, depth),
+          new THREE.MeshBasicMaterial({
+            color: tileColors[Math.floor(random() * tileColors.length)],
+            transparent: true,
+            opacity,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          })
+        );
+        tile.rotation.x = -Math.PI / 2;
+        tile.position.set(x, -0.045 - random() * 0.001, z);
+        scene.add(tile);
+      }
+
+      for (let i = 0; i < 10; i++) {
+        const x = (random() - 0.5) * 7.5;
+        const z = 1.5 - random() * 32;
+        const visibility = 1 - smoothstep(0.18, 0.94, (3 - z) / 47);
+        const purpleGlitch = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.4 + random() * 0.75, 0.08 + random() * 0.17),
+          new THREE.MeshBasicMaterial({
+            color: "#73509b",
+            transparent: true,
+            opacity: (0.42 + random() * 0.16) * visibility,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          })
+        );
+        purpleGlitch.rotation.x = -Math.PI / 2;
+        purpleGlitch.position.set(x, -0.042, z);
+        scene.add(purpleGlitch);
+      }
+
+      const door = new THREE.Group();
+      const doorWidth = 3.2;
+      const doorHeight = 4;
+      const doorCenterY = doorHeight / 2;
+      const doorFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(doorWidth, doorHeight),
+        new THREE.MeshBasicMaterial({ color: "#050505" })
+      );
+      doorFace.position.set(0, doorCenterY, -14);
+      door.add(doorFace);
+
+      const doorVertices = [];
+      const doorColors = [];
+      function addDoorSegment(x1, y1, x2, y2) {
+        doorVertices.push(x1, y1, -13.985, x2, y2, -13.985);
+        for (const [x, y] of [[x1, y1], [x2, y2]]) {
+          const edgeDistance = Math.max(
+            Math.abs(x) / (doorWidth / 2),
+            Math.abs(y - doorCenterY) / (doorHeight / 2)
+          );
+          const visibility = 1 - smoothstep(0.35, 1, edgeDistance);
+          const intensity = 0.48 * visibility;
+          doorColors.push(intensity, intensity, intensity);
+        }
+      }
+
+      for (let x = -doorWidth / 2; x <= doorWidth / 2 + 0.001; x += 0.24) {
+        for (let y = 0; y < doorHeight; y += 0.2) {
+          addDoorSegment(x, y, x, Math.min(y + 0.2, doorHeight));
+        }
+      }
+      for (let y = 0; y <= doorHeight + 0.001; y += 0.2) {
+        for (let x = -doorWidth / 2; x < doorWidth / 2; x += 0.24) {
+          addDoorSegment(x, y, Math.min(x + 0.24, doorWidth / 2), y);
+        }
+      }
+
+      const doorGridGeometry = new THREE.BufferGeometry();
+      doorGridGeometry.setAttribute("position", new THREE.Float32BufferAttribute(doorVertices, 3));
+      doorGridGeometry.setAttribute("color", new THREE.Float32BufferAttribute(doorColors, 3));
+      door.add(new THREE.LineSegments(
+        doorGridGeometry,
+        new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9 })
+      ));
+
+      const fogCanvas = document.createElement("canvas");
+      fogCanvas.width = 128;
+      fogCanvas.height = 128;
+      const fogContext = fogCanvas.getContext("2d");
+      const fogGradient = fogContext.createRadialGradient(64, 64, 4, 64, 64, 64);
+      fogGradient.addColorStop(0, "rgba(225, 225, 225, 0.78)");
+      fogGradient.addColorStop(0.45, "rgba(205, 205, 205, 0.38)");
+      fogGradient.addColorStop(1, "rgba(180, 180, 180, 0)");
+      fogContext.fillStyle = fogGradient;
+      fogContext.fillRect(0, 0, 128, 128);
+
+      const fogTexture = new THREE.CanvasTexture(fogCanvas);
+      fogTexture.colorSpace = THREE.SRGBColorSpace;
+      const fogSprites = [];
+      for (let i = 0; i < 7; i++) {
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: fogTexture,
+          color: "#d0d0d0",
+          transparent: true,
+          opacity: 0.62,
+          depthWrite: false
+        }));
+        const baseX = (random() - 0.5) * 2.4;
+        const baseY = 0.65 + random() * 2.8;
+        sprite.position.set(baseX, baseY, -13.93);
+        sprite.scale.set(1.7 + random() * 1.1, 0.95 + random() * 0.8, 1);
+        door.add(sprite);
+        fogSprites.push({ sprite, baseX, baseY, phase: random() * Math.PI * 2 });
+      }
+
+      const glitchBars = [];
+      for (let i = 0; i < 12; i++) {
+        const width = 0.25 + ((i * 37) % 70) / 100;
+        const bar = addBox(
+          width, 0.025 + (i % 3) * 0.018, 0.035,
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? "#aaaaaa" : "#555555" }),
+          ((i * 29) % 180) / 100 - 0.9,
+          0.3 + ((i * 43) % 310) / 100,
+          -13.96,
+          door
+        );
+        glitchBars.push(bar);
+      }
+      door.position.z = -17;
+      scene.add(door);
+
+      const pressedKeys = new Set();
+      const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+      window.addEventListener("keydown", (event) => {
+        if (movementKeys.has(event.code)) {
+          pressedKeys.add(event.code);
+          event.preventDefault();
+        }
+      });
+      window.addEventListener("keyup", (event) => {
+        pressedKeys.delete(event.code);
+      });
+      window.addEventListener("blur", () => pressedKeys.clear());
+
+      const clock = new THREE.Clock();
+      const forward = new THREE.Vector3();
+      const right = new THREE.Vector3();
+      const movement = new THREE.Vector3();
+      const worldUp = new THREE.Vector3(0, 1, 0);
+      const doorStopZ = door.position.z + doorFace.position.z + 0.8;
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const delta = Math.min(clock.getDelta(), 0.05);
+        const time = performance.now() * 0.001;
+
+        camera.getWorldDirection(forward);
+        forward.y = 0;
+        forward.normalize();
+        right.crossVectors(forward, worldUp).normalize();
+        movement.set(0, 0, 0);
+        const forwardInput = Number(pressedKeys.has("KeyW")) - Number(pressedKeys.has("KeyS"));
+        movement.addScaledVector(forward, forwardInput);
+        movement.addScaledVector(right, Number(pressedKeys.has("KeyD")) - Number(pressedKeys.has("KeyA")));
+        if (movement.lengthSq() > 0) {
+          movement.normalize();
+          camera.position.addScaledVector(movement, 4.5 * delta);
+          camera.position.x = THREE.MathUtils.clamp(camera.position.x, -4, 4);
+          camera.position.z = THREE.MathUtils.clamp(camera.position.z, doorStopZ, 7);
+        }
+        camera.position.y = cameraBaseHeight
+          + (forwardInput > 0 ? Math.abs(Math.sin(time * 6.5)) * 0.055 : 0);
+
+        if (
+          camera.position.z <= doorStopZ + 0.02
+          && Math.abs(camera.position.x - door.position.x) < doorWidth / 2
+        ) {
+          window.location.assign("./scene2.html");
+          return;
+        }
+
+        door.position.x = Math.sin(time * 17) > 0.96 ? 0.045 : 0;
+        glitchBars.forEach((bar, index) => {
+          bar.visible = Math.sin(time * 9 + index * 2.1) > 0.35;
+          bar.position.x = ((index * 29) % 180) / 100 - 0.9
+            + Math.sin(time * 13 + index) * 0.035;
+        });
+        fogSprites.forEach(({ sprite, baseX, baseY, phase }) => {
+          sprite.position.x = baseX + Math.sin(time * 0.55 + phase) * 0.1;
+          sprite.position.y = baseY + Math.sin(time * 0.4 + phase) * 0.08;
+          sprite.material.opacity = 0.5 + (Math.sin(time * 0.7 + phase) + 1) * 0.08;
+        });
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    </script>
+  </body>
+</html>

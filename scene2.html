@@ -1,0 +1,1350 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scene 2</title>
+    <style>
+      html, body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        background: #07090d;
+        overflow: hidden;
+      }
+      canvas { display: block; }
+      #mouse-hint {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        z-index: 1;
+        padding: 9px 12px;
+        color: #ffffff;
+        background: rgba(0, 0, 0, 0.65);
+        border-radius: 4px;
+        font: 14px sans-serif;
+        pointer-events: none;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="mouse-hint">Click to lock mouse | Hold WASD while looking | Esc to unlock</div>
+    <script type="module">
+      import * as THREE from "three";
+      import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+      import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+      import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+      import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+      const photoFiles = [
+        { src: "./photos/1.jpeg", label: "01 // EXODUS", accent: new THREE.Color("#ff9d42") },
+        { src: "./photos/2.jpeg", label: "02 // TIDAL REFINERY", accent: new THREE.Color("#29e5ff") },
+        { src: "./photos/3.jpeg", label: "03 // UPRISING", accent: new THREE.Color("#ff4258") },
+        { src: "./photos/4.jpeg", label: "04 // AFTERMATH", accent: new THREE.Color("#ffa94d") },
+        { src: "./photos/5.jpeg", label: "05 // PLAGUE WARD", accent: new THREE.Color("#52f2b8") },
+        { src: "./photos/6.jpeg", label: "06 // ALCHEMIST", accent: new THREE.Color("#ffd147") },
+        { src: "./photos/7.jpeg", label: "07 // MONA OBAMA", accent: new THREE.Color("#b46cff") },
+        { src: "./photos/8.jpeg", label: "08 // MARKET PANIC", accent: new THREE.Color("#ffbf47") },
+        { src: "./photos/9.jpeg", label: "09 // ANACHRONISM", accent: new THREE.Color("#3be8ff") },
+        { src: "./photos/10.jpeg", label: "10 // DETONATION", accent: new THREE.Color("#ff7b29") }
+      ];
+      const photoSpacingZ = 20;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#07090d");
+      scene.fog = new THREE.FogExp2("#090c12", 0.0052);
+
+      const hallwayEntranceZ = 20;
+      const hallwayEndZ = hallwayEntranceZ - photoSpacingZ * (photoFiles.length + 2);
+      const hallwayDepth = hallwayEntranceZ - hallwayEndZ;
+      const hallwayCenterZ = (hallwayEntranceZ + hallwayEndZ) / 2;
+
+      const camera = new THREE.PerspectiveCamera(
+        50,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        500
+      );
+      camera.position.set(0, 3, hallwayEntranceZ - 1.5);
+      camera.lookAt(0, 3, hallwayEndZ);
+      const cameraBaseHeight = camera.position.y;
+      const cameraRotation = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ");
+      let cameraYaw = cameraRotation.y;
+      let cameraPitch = cameraRotation.x;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      renderer.domElement.tabIndex = 0;
+      document.body.appendChild(renderer.domElement);
+      const mouseHint = document.getElementById("mouse-hint");
+
+      // Post-processing glow pipeline
+      const composer = new EffectComposer(renderer);
+      const renderPass = new RenderPass(scene, camera);
+      composer.addPass(renderPass);
+
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(window.innerWidth, window.innerHeight),
+        0.74,
+        0.65,
+        0.76
+      );
+      composer.addPass(bloomPass);
+
+      const outputPass = new OutputPass();
+      composer.addPass(outputPass);
+
+      renderer.domElement.addEventListener("click", () => {
+        renderer.domElement.focus();
+        if (document.pointerLockElement !== renderer.domElement) {
+          renderer.domElement.requestPointerLock();
+        }
+      });
+      document.addEventListener("mousemove", (event) => {
+        if (document.pointerLockElement !== renderer.domElement) return;
+        cameraYaw -= event.movementX * 0.002;
+        cameraPitch = THREE.MathUtils.clamp(
+          cameraPitch - event.movementY * 0.002,
+          -Math.PI / 2 + 0.05,
+          Math.PI / 2 - 0.05
+        );
+      });
+      document.addEventListener("pointerlockchange", () => {
+        mouseHint.hidden = document.pointerLockElement === renderer.domElement;
+      });
+
+      // --- FLOOR START ---
+      let floorTileSeed = 2399;
+      function nextFloorTileValue() {
+        floorTileSeed = (Math.imul(floorTileSeed, 1664525) + 1013904223) >>> 0;
+        return floorTileSeed / 4294967296;
+      }
+
+      function createFloorTileTextures() {
+        const size = 512;
+        const colorCanvas = document.createElement("canvas");
+        const roughCanvas = document.createElement("canvas");
+        const bumpCanvas = document.createElement("canvas");
+        colorCanvas.width = roughCanvas.width = bumpCanvas.width = size;
+        colorCanvas.height = roughCanvas.height = bumpCanvas.height = size;
+
+        const cCtx = colorCanvas.getContext("2d");
+        const rCtx = roughCanvas.getContext("2d");
+        const bCtx = bumpCanvas.getContext("2d");
+
+        cCtx.fillStyle = "#b8bec6";
+        cCtx.fillRect(0, 0, size, size);
+
+        rCtx.fillStyle = "#787878";
+        rCtx.fillRect(0, 0, size, size);
+
+        bCtx.fillStyle = "#808080";
+        bCtx.fillRect(0, 0, size, size);
+
+        for (let i = 0; i < 420; i++) {
+          const x = nextFloorTileValue() * size;
+          const y = nextFloorTileValue() * size;
+          const radius = 8 + nextFloorTileValue() * 52;
+          const isDarkGrime = nextFloorTileValue() > 0.38;
+
+          const cGrad = cCtx.createRadialGradient(x, y, 1, x, y, radius);
+          cGrad.addColorStop(
+            0,
+            isDarkGrime ? "rgba(32, 35, 40, 0.14)" : "rgba(215, 222, 230, 0.10)"
+          );
+          cGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+          cCtx.fillStyle = cGrad;
+          cCtx.beginPath();
+          cCtx.arc(x, y, radius, 0, Math.PI * 2);
+          cCtx.fill();
+
+          const rGrad = rCtx.createRadialGradient(x, y, 1, x, y, radius);
+          rGrad.addColorStop(
+            0,
+            isDarkGrime ? "rgba(225, 225, 225, 0.22)" : "rgba(38, 38, 38, 0.26)"
+          );
+          rGrad.addColorStop(1, "rgba(120, 120, 120, 0)");
+          rCtx.fillStyle = rGrad;
+          rCtx.beginPath();
+          rCtx.arc(x, y, radius, 0, Math.PI * 2);
+          rCtx.fill();
+
+          const bGrad = bCtx.createRadialGradient(x, y, 1, x, y, radius * 0.7);
+          bGrad.addColorStop(
+            0,
+            isDarkGrime ? "rgba(95, 95, 95, 0.18)" : "rgba(155, 155, 155, 0.14)"
+          );
+          bGrad.addColorStop(1, "rgba(128, 128, 128, 0)");
+          bCtx.fillStyle = bGrad;
+          bCtx.beginPath();
+          bCtx.arc(x, y, radius * 0.7, 0, Math.PI * 2);
+          bCtx.fill();
+        }
+
+        for (let i = 0; i < 1800; i++) {
+          const x = nextFloorTileValue() * size;
+          const y = nextFloorTileValue() * size;
+          const w = 1 + nextFloorTileValue() * 3;
+          const h = 1 + nextFloorTileValue() * 2;
+          cCtx.fillStyle = nextFloorTileValue() > 0.5
+            ? "rgba(25, 28, 32, 0.18)"
+            : "rgba(200, 206, 214, 0.12)";
+          cCtx.fillRect(x, y, w, h);
+          bCtx.fillStyle = nextFloorTileValue() > 0.5
+            ? "rgba(90, 90, 90, 0.25)"
+            : "rgba(165, 165, 165, 0.2)";
+          bCtx.fillRect(x, y, w, h);
+        }
+
+        cCtx.strokeStyle = "rgba(24, 26, 30, 0.35)";
+        bCtx.strokeStyle = "rgba(55, 55, 55, 0.5)";
+        for (let c = 0; c < 6; c++) {
+          let cx = nextFloorTileValue() * size;
+          let cy = nextFloorTileValue() * size;
+          cCtx.lineWidth = 0.8 + nextFloorTileValue() * 1.1;
+          bCtx.lineWidth = cCtx.lineWidth;
+          cCtx.beginPath();
+          bCtx.beginPath();
+          cCtx.moveTo(cx, cy);
+          bCtx.moveTo(cx, cy);
+          const segments = 4 + Math.floor(nextFloorTileValue() * 5);
+          for (let s = 0; s < segments; s++) {
+            cx += (nextFloorTileValue() - 0.5) * 45;
+            cy += (nextFloorTileValue() - 0.5) * 45;
+            cCtx.lineTo(cx, cy);
+            bCtx.lineTo(cx, cy);
+          }
+          cCtx.stroke();
+          bCtx.stroke();
+        }
+
+        const edgeGrad = cCtx.createRadialGradient(
+          size / 2, size / 2, size * 0.28,
+          size / 2, size / 2, size * 0.72
+        );
+        edgeGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+        edgeGrad.addColorStop(1, "rgba(18, 20, 24, 0.42)");
+        cCtx.fillStyle = edgeGrad;
+        cCtx.fillRect(0, 0, size, size);
+
+        const map = new THREE.CanvasTexture(colorCanvas);
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.anisotropy = 8;
+
+        const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+        roughnessMap.anisotropy = 4;
+
+        const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+        bumpMap.anisotropy = 4;
+
+        return { map, roughnessMap, bumpMap };
+      }
+
+      function createFloorReflectionMap() {
+        const envCanvas = document.createElement("canvas");
+        envCanvas.width = 256;
+        envCanvas.height = 128;
+        const ctx = envCanvas.getContext("2d");
+
+        ctx.fillStyle = "#1d2026";
+        ctx.fillRect(0, 0, 256, 128);
+
+        const topGlow = ctx.createLinearGradient(0, 0, 0, 48);
+        topGlow.addColorStop(0, "rgba(210, 230, 255, 0.55)");
+        topGlow.addColorStop(1, "rgba(29, 32, 38, 0)");
+        ctx.fillStyle = topGlow;
+        ctx.fillRect(96, 0, 64, 48);
+
+        const leftGlow = ctx.createRadialGradient(52, 68, 4, 52, 68, 52);
+        leftGlow.addColorStop(0, "rgba(255, 175, 95, 0.5)");
+        leftGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = leftGlow;
+        ctx.fillRect(0, 16, 110, 100);
+
+        const centerGlow = ctx.createRadialGradient(128, 66, 6, 128, 66, 56);
+        centerGlow.addColorStop(0, "rgba(255, 220, 140, 0.7)");
+        centerGlow.addColorStop(0.5, "rgba(90, 210, 255, 0.35)");
+        centerGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = centerGlow;
+        ctx.fillRect(68, 12, 120, 110);
+
+        const rightGlow = ctx.createRadialGradient(204, 68, 4, 204, 68, 52);
+        rightGlow.addColorStop(0, "rgba(95, 205, 255, 0.5)");
+        rightGlow.addColorStop(0.6, "rgba(255, 165, 85, 0.35)");
+        rightGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = rightGlow;
+        ctx.fillRect(146, 16, 110, 100);
+
+        const envTex = new THREE.CanvasTexture(envCanvas);
+        envTex.mapping = THREE.EquirectangularReflectionMapping;
+        envTex.colorSpace = THREE.SRGBColorSpace;
+        return envTex;
+      }
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(500, hallwayDepth + 10),
+        new THREE.MeshStandardMaterial({
+          color: "#15171b",
+          roughness: 0.96,
+          metalness: 0.05
+        })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(0, -0.045, hallwayCenterZ);
+      scene.add(floor);
+
+      const floorTileSpacing = 0.9;
+      const floorRows = Math.round(hallwayDepth / floorTileSpacing) + 1;
+      const floorColumns = 27;
+      const floorTileSize = 0.855;
+      const floorTextures = createFloorTileTextures();
+      const floorReflectionEnv = createFloorReflectionMap();
+
+      const floorTileGeometry = new THREE.BoxGeometry(floorTileSize, 0.045, floorTileSize);
+      const floorTileMaterial = new THREE.MeshStandardMaterial({
+        color: "#ffffff",
+        map: floorTextures.map,
+        roughnessMap: floorTextures.roughnessMap,
+        bumpMap: floorTextures.bumpMap,
+        bumpScale: 0.014,
+        roughness: 0.62,
+        metalness: 0.14,
+        envMap: floorReflectionEnv,
+        envMapIntensity: 0.9
+      });
+
+      const floorTiles = new THREE.InstancedMesh(
+        floorTileGeometry,
+        floorTileMaterial,
+        floorRows * floorColumns
+      );
+
+      const floorTileColors = [
+        "#32363c",
+        "#3c4148",
+        "#464c54",
+        "#515862",
+        "#5c646f",
+        "#666f7a"
+      ];
+      const tileTransform = new THREE.Object3D();
+      const tileColor = new THREE.Color();
+      let floorTileIndex = 0;
+
+      for (let row = 0; row < floorRows; row++) {
+        for (let column = 0; column < floorColumns; column++) {
+          const skipChance = nextFloorTileValue();
+          if (skipChance < 0.015) {
+            tileTransform.position.set(0, -5, 0);
+            tileTransform.scale.set(0.001, 0.001, 0.001);
+            tileTransform.updateMatrix();
+            floorTiles.setMatrixAt(floorTileIndex, tileTransform.matrix);
+            floorTiles.setColorAt(floorTileIndex, tileColor.set("#15171b"));
+            floorTileIndex++;
+            continue;
+          }
+
+          const edgeRatio = Math.abs(column - (floorColumns - 1) / 2) / ((floorColumns - 1) / 2);
+          const heightJitter = (nextFloorTileValue() - 0.5) * 0.012;
+          const tiltX = (nextFloorTileValue() - 0.5) * 0.018;
+          const tiltZ = (nextFloorTileValue() - 0.5) * 0.018;
+          const quarterTurn = Math.floor(nextFloorTileValue() * 4) * (Math.PI / 2);
+
+          tileTransform.position.set(
+            (column - (floorColumns - 1) / 2) * floorTileSpacing,
+            -0.02 + heightJitter,
+            hallwayEntranceZ - row * floorTileSpacing
+          );
+          tileTransform.rotation.set(tiltX, quarterTurn, tiltZ);
+          tileTransform.scale.set(1, 1, 1);
+          tileTransform.updateMatrix();
+          floorTiles.setMatrixAt(floorTileIndex, tileTransform.matrix);
+
+          const baseHex = floorTileColors[Math.floor(nextFloorTileValue() * floorTileColors.length)];
+          tileColor.set(baseHex);
+          tileColor.multiplyScalar(1 - edgeRatio * 0.24);
+          floorTiles.setColorAt(floorTileIndex, tileColor);
+          floorTileIndex++;
+        }
+      }
+
+      floorTiles.instanceMatrix.needsUpdate = true;
+      floorTiles.instanceColor.needsUpdate = true;
+      floorTiles.computeBoundingSphere();
+      scene.add(floorTiles);
+
+      const floorGlitchCount = 130;
+      const floorGlitchGeo = new THREE.PlaneGeometry(1, 1);
+      const floorGlitchMat = new THREE.MeshBasicMaterial({
+        color: "#ffffff",
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const floorGlitches = new THREE.InstancedMesh(
+        floorGlitchGeo,
+        floorGlitchMat,
+        floorGlitchCount
+      );
+      const glitchPalette = ["#00f5ff", "#ff1f8f", "#3dff72", "#7b4dff", "#ffae2b"];
+      const glitchBaseData = [];
+      const glitchTransform = new THREE.Object3D();
+
+      for (let i = 0; i < floorGlitchCount; i++) {
+        const biasLeft = nextFloorTileValue() < 0.65;
+        const gx = biasLeft
+          ? -3.5 - nextFloorTileValue() * 7.8
+          : (nextFloorTileValue() - 0.5) * 21;
+        const gz = hallwayEntranceZ - 2 - nextFloorTileValue() * (hallwayDepth - 6);
+        const gw = 0.65 + nextFloorTileValue() * 2.6;
+        const gd = 0.035 + nextFloorTileValue() * 0.085;
+
+        glitchBaseData.push({
+          x: gx,
+          z: gz,
+          w: gw,
+          d: gd,
+          phase: nextFloorTileValue() * Math.PI * 2,
+          speed: 3 + nextFloorTileValue() * 6
+        });
+
+        glitchTransform.position.set(gx, 0.008, gz);
+        glitchTransform.rotation.set(-Math.PI / 2, 0, 0);
+        glitchTransform.scale.set(gw, gd, 1);
+        glitchTransform.updateMatrix();
+        floorGlitches.setMatrixAt(i, glitchTransform.matrix);
+        floorGlitches.setColorAt(
+          i,
+          new THREE.Color(glitchPalette[Math.floor(nextFloorTileValue() * glitchPalette.length)]).multiplyScalar(1.35)
+        );
+      }
+      floorGlitches.instanceMatrix.needsUpdate = true;
+      floorGlitches.instanceColor.needsUpdate = true;
+      scene.add(floorGlitches);
+
+      const paperCanvas = document.createElement("canvas");
+      paperCanvas.width = 128;
+      paperCanvas.height = 160;
+      const pCtx = paperCanvas.getContext("2d");
+      pCtx.fillStyle = "#c8c9c4";
+      pCtx.fillRect(0, 0, 128, 160);
+      pCtx.fillStyle = "rgba(45, 48, 52, 0.55)";
+      for (let line = 16; line < 140; line += 9) {
+        pCtx.fillRect(14, line, 45 + ((line * 17) % 52), 3);
+      }
+      pCtx.strokeStyle = "rgba(30, 32, 36, 0.45)";
+      pCtx.lineWidth = 4;
+      pCtx.strokeRect(2, 2, 124, 156);
+      const paperTexture = new THREE.CanvasTexture(paperCanvas);
+      paperTexture.colorSpace = THREE.SRGBColorSpace;
+
+      const paperCount = 46;
+      const papers = new THREE.InstancedMesh(
+        new THREE.PlaneGeometry(0.42, 0.54),
+        new THREE.MeshStandardMaterial({
+          map: paperTexture,
+          roughness: 0.88,
+          side: THREE.DoubleSide
+        }),
+        paperCount
+      );
+      for (let i = 0; i < paperCount; i++) {
+        tileTransform.position.set(
+          (nextFloorTileValue() - 0.5) * 18,
+          0.007 + (i % 4) * 0.001,
+          hallwayEntranceZ - 3 - nextFloorTileValue() * (hallwayDepth - 10)
+        );
+        tileTransform.rotation.set(
+          -Math.PI / 2 + (nextFloorTileValue() - 0.5) * 0.04,
+          nextFloorTileValue() * Math.PI * 2,
+          (nextFloorTileValue() - 0.5) * 0.04
+        );
+        const s = 0.85 + nextFloorTileValue() * 0.45;
+        tileTransform.scale.set(s, s, 1);
+        tileTransform.updateMatrix();
+        papers.setMatrixAt(i, tileTransform.matrix);
+        papers.setColorAt(
+          i,
+          new THREE.Color().setHSL(0.1, 0.05, 0.65 + nextFloorTileValue() * 0.25)
+        );
+      }
+      papers.instanceMatrix.needsUpdate = true;
+      papers.instanceColor.needsUpdate = true;
+      scene.add(papers);
+
+      const cableMaterial = new THREE.MeshStandardMaterial({
+        color: "#14161a",
+        roughness: 0.52,
+        metalness: 0.22
+      });
+      for (let c = 0; c < 18; c++) {
+        const startX = (nextFloorTileValue() - 0.5) * 19;
+        const startZ = hallwayEntranceZ - 4 - nextFloorTileValue() * (hallwayDepth - 12);
+        const points = [];
+        let cx = startX;
+        let cz = startZ;
+        const segs = 6;
+        for (let s = 0; s < segs; s++) {
+          points.push(new THREE.Vector3(cx, 0.018, cz));
+          cx += (nextFloorTileValue() - 0.5) * 2.4;
+          cz -= 0.7 + nextFloorTileValue() * 1.6;
+        }
+        const curve = new THREE.CatmullRomCurve3(points);
+        const cableMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, 0.022 + nextFloorTileValue() * 0.012, 6, false),
+          cableMaterial
+        );
+        scene.add(cableMesh);
+      }
+
+      const frameMat = new THREE.MeshStandardMaterial({
+        color: "#22262c",
+        roughness: 0.5,
+        metalness: 0.65
+      });
+      for (let f = 0; f < 10; f++) {
+        const fz = hallwayEntranceZ - 7 - f * (hallwayDepth / 10);
+        const fx = 4.2 + (nextFloorTileValue() - 0.5) * 3.5;
+        const frameGroup = new THREE.Group();
+        const barH = new THREE.BoxGeometry(2.4, 0.016, 0.09);
+        const barV = new THREE.BoxGeometry(0.09, 0.016, 1.5);
+        const topBar = new THREE.Mesh(barH, frameMat);
+        topBar.position.z = -0.75;
+        const botBar = new THREE.Mesh(barH, frameMat);
+        botBar.position.z = 0.75;
+        const leftBar = new THREE.Mesh(barV, frameMat);
+        leftBar.position.x = -1.15;
+        const rightBar = new THREE.Mesh(barV, frameMat);
+        rightBar.position.x = 1.15;
+        frameGroup.add(topBar, botBar, leftBar, rightBar);
+        frameGroup.position.set(fx, 0.008, fz);
+        scene.add(frameGroup);
+      }
+
+      const debrisCount = 160;
+      const debrisMesh = new THREE.InstancedMesh(
+        new THREE.DodecahedronGeometry(0.11, 0),
+        new THREE.MeshStandardMaterial({
+          color: "#3a3e45",
+          roughness: 0.92
+        }),
+        debrisCount
+      );
+      for (let i = 0; i < debrisCount; i++) {
+        const nearWall = nextFloorTileValue() < 0.72;
+        const side = nextFloorTileValue() < 0.5 ? -1 : 1;
+        const dx = nearWall
+          ? side * (6.5 + nextFloorTileValue() * 4.8)
+          : (nextFloorTileValue() - 0.5) * 16;
+        const dz = hallwayEntranceZ - 2 - nextFloorTileValue() * (hallwayDepth - 8);
+        const sx = 0.4 + nextFloorTileValue() * 1.4;
+        const sy = 0.25 + nextFloorTileValue() * 0.65;
+        const sz = 0.4 + nextFloorTileValue() * 1.4;
+
+        tileTransform.position.set(dx, 0.03 * sy, dz);
+        tileTransform.rotation.set(
+          nextFloorTileValue() * Math.PI,
+          nextFloorTileValue() * Math.PI,
+          nextFloorTileValue() * Math.PI
+        );
+        tileTransform.scale.set(sx, sy, sz);
+        tileTransform.updateMatrix();
+        debrisMesh.setMatrixAt(i, tileTransform.matrix);
+        debrisMesh.setColorAt(
+          i,
+          new THREE.Color().setHSL(0.6, 0.06, 0.14 + nextFloorTileValue() * 0.18)
+        );
+      }
+      debrisMesh.instanceMatrix.needsUpdate = true;
+      debrisMesh.instanceColor.needsUpdate = true;
+      scene.add(debrisMesh);
+      // --- FLOOR END ---
+
+      // --- WALLS, GLITCH PHOTOS & GLOWING LIGHTING START ---
+      let wallSeed = 5831;
+      function nextWallValue() {
+        wallSeed = (Math.imul(wallSeed, 1664525) + 1013904223) >>> 0;
+        return wallSeed / 4294967296;
+      }
+
+      const tileSpacing = 0.9;
+      const roomColumns = 27;
+      const roomRows = 14;
+      const roomWidth = roomColumns * tileSpacing - 0.08;
+      const roomHeight = roomRows * tileSpacing - 0.08;
+      const roomDepth = hallwayDepth;
+      const sideCenterZ = hallwayCenterZ;
+
+      // 1. Weathered Concrete + Dark Glazed Dado Wall Textures
+      function createCorridorWallTextures() {
+        const w = 1024;
+        const h = 1024;
+        const colorCanvas = document.createElement("canvas");
+        const roughCanvas = document.createElement("canvas");
+        const bumpCanvas = document.createElement("canvas");
+        colorCanvas.width = roughCanvas.width = bumpCanvas.width = w;
+        colorCanvas.height = roughCanvas.height = bumpCanvas.height = h;
+
+        const cCtx = colorCanvas.getContext("2d");
+        const rCtx = roughCanvas.getContext("2d");
+        const bCtx = bumpCanvas.getContext("2d");
+
+        const dadoTopY = Math.round(h * 0.66);
+
+        cCtx.fillStyle = "#3a3f46";
+        cCtx.fillRect(0, 0, w, dadoTopY);
+        rCtx.fillStyle = "#c8c8c8";
+        rCtx.fillRect(0, 0, w, dadoTopY);
+        bCtx.fillStyle = "#808080";
+        bCtx.fillRect(0, 0, w, dadoTopY);
+
+        for (let i = 0; i < 650; i++) {
+          const x = nextWallValue() * w;
+          const y = nextWallValue() * dadoTopY;
+          const rx = 14 + nextWallValue() * 85;
+          const ry = 18 + nextWallValue() * 110;
+          const darkPatch = nextWallValue() > 0.42;
+
+          const grad = cCtx.createRadialGradient(x, y, 2, x, y, Math.max(rx, ry));
+          grad.addColorStop(
+            0,
+            darkPatch ? "rgba(18, 21, 25, 0.24)" : "rgba(95, 102, 112, 0.16)"
+          );
+          grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+          cCtx.fillStyle = grad;
+          cCtx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+
+          const bGrad = bCtx.createRadialGradient(x, y, 2, x, y, Math.max(rx, ry) * 0.8);
+          bGrad.addColorStop(
+            0,
+            darkPatch ? "rgba(55, 55, 55, 0.28)" : "rgba(165, 165, 165, 0.22)"
+          );
+          bGrad.addColorStop(1, "rgba(128, 128, 128, 0)");
+          bCtx.fillStyle = bGrad;
+          bCtx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+        }
+
+        for (let p = 0; p < 28; p++) {
+          const px = nextWallValue() * w;
+          const py = 40 + nextWallValue() * (dadoTopY - 80);
+          const pw = 24 + nextWallValue() * 68;
+          const ph = 18 + nextWallValue() * 48;
+          cCtx.fillStyle = "rgba(22, 20, 21, 0.55)";
+          cCtx.fillRect(px, py, pw, ph);
+          bCtx.fillStyle = "rgba(40, 40, 40, 0.65)";
+          bCtx.fillRect(px, py, pw, ph);
+        }
+
+        for (let d = 0; d < 95; d++) {
+          const dx = nextWallValue() * w;
+          const dy = nextWallValue() * (dadoTopY * 0.6);
+          const len = 60 + nextWallValue() * 260;
+          const streak = cCtx.createLinearGradient(0, dy, 0, dy + len);
+          streak.addColorStop(0, "rgba(12, 14, 17, 0.34)");
+          streak.addColorStop(1, "rgba(12, 14, 17, 0)");
+          cCtx.fillStyle = streak;
+          cCtx.fillRect(dx, dy, 2 + nextWallValue() * 5, len);
+        }
+
+        cCtx.strokeStyle = "rgba(14, 16, 19, 0.65)";
+        bCtx.strokeStyle = "rgba(35, 35, 35, 0.8)";
+        for (let c = 0; c < 34; c++) {
+          let cx = nextWallValue() * w;
+          let cy = nextWallValue() * dadoTopY;
+          cCtx.lineWidth = 1 + nextWallValue() * 1.8;
+          bCtx.lineWidth = cCtx.lineWidth + 0.5;
+          cCtx.beginPath();
+          bCtx.beginPath();
+          cCtx.moveTo(cx, cy);
+          bCtx.moveTo(cx, cy);
+          const steps = 6 + Math.floor(nextWallValue() * 9);
+          for (let s = 0; s < steps; s++) {
+            cx += (nextWallValue() - 0.5) * 44;
+            cy += (nextWallValue() - 0.35) * 38;
+            cCtx.lineTo(cx, cy);
+            bCtx.lineTo(cx, cy);
+          }
+          cCtx.stroke();
+          bCtx.stroke();
+        }
+
+        const dadoH = h - dadoTopY;
+        cCtx.fillStyle = "#1f272b";
+        cCtx.fillRect(0, dadoTopY, w, dadoH);
+        rCtx.fillStyle = "#6e6e6e";
+        rCtx.fillRect(0, dadoTopY, w, dadoH);
+        bCtx.fillStyle = "#909090";
+        bCtx.fillRect(0, dadoTopY, w, dadoH);
+
+        const cols = 16;
+        const rows = 7;
+        const tw = w / cols;
+        const th = dadoH / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const tx = c * tw;
+            const ty = dadoTopY + r * th;
+            const shade = 26 + Math.floor(nextWallValue() * 18);
+            cCtx.fillStyle = `rgb(${shade}, ${shade + 7}, ${shade + 10})`;
+            cCtx.fillRect(tx + 2, ty + 2, tw - 4, th - 4);
+
+            const rShade = 85 + Math.floor(nextWallValue() * 75);
+            rCtx.fillStyle = `rgb(${rShade}, ${rShade}, ${rShade})`;
+            rCtx.fillRect(tx + 2, ty + 2, tw - 4, th - 4);
+
+            bCtx.strokeStyle = "rgba(42, 42, 42, 0.85)";
+            bCtx.lineWidth = 3;
+            bCtx.strokeRect(tx + 1, ty + 1, tw - 2, th - 2);
+          }
+        }
+
+        const floorGrime = cCtx.createLinearGradient(0, h - 90, 0, h);
+        floorGrime.addColorStop(0, "rgba(10, 12, 15, 0)");
+        floorGrime.addColorStop(1, "rgba(10, 12, 15, 0.72)");
+        cCtx.fillStyle = floorGrime;
+        cCtx.fillRect(0, h - 90, w, 90);
+
+        const map = new THREE.CanvasTexture(colorCanvas);
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.wrapS = THREE.RepeatWrapping;
+        map.wrapT = THREE.ClampToEdgeWrapping;
+        map.repeat.set(roomDepth / 14, 1);
+        map.anisotropy = 8;
+
+        const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+        roughnessMap.wrapS = THREE.RepeatWrapping;
+        roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+        roughnessMap.repeat.set(roomDepth / 14, 1);
+
+        const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+        bumpMap.wrapS = THREE.RepeatWrapping;
+        bumpMap.wrapT = THREE.ClampToEdgeWrapping;
+        bumpMap.repeat.set(roomDepth / 14, 1);
+
+        return { map, roughnessMap, bumpMap };
+      }
+
+      const wallTextures = createCorridorWallTextures();
+      const sideWallMaterial = new THREE.MeshStandardMaterial({
+        map: wallTextures.map,
+        roughnessMap: wallTextures.roughnessMap,
+        bumpMap: wallTextures.bumpMap,
+        bumpScale: 0.035,
+        roughness: 0.82,
+        metalness: 0.08
+      });
+
+      const leftWall = new THREE.Mesh(
+        new THREE.PlaneGeometry(roomDepth, roomHeight),
+        sideWallMaterial
+      );
+      leftWall.position.set(-roomWidth / 2, roomHeight / 2, sideCenterZ);
+      leftWall.rotation.y = Math.PI / 2;
+      scene.add(leftWall);
+
+      const rightWall = new THREE.Mesh(
+        new THREE.PlaneGeometry(roomDepth, roomHeight),
+        sideWallMaterial
+      );
+      rightWall.position.set(roomWidth / 2, roomHeight / 2, sideCenterZ);
+      rightWall.rotation.y = -Math.PI / 2;
+      scene.add(rightWall);
+
+      // 2. Extruded 3D Concrete Dado Ledges & Wall Pilasters
+      const dadoHeight = roomHeight * 0.34;
+      const ledgeMat = new THREE.MeshStandardMaterial({
+        color: "#2a2f36",
+        roughness: 0.78,
+        metalness: 0.15
+      });
+      for (const side of [-1, 1]) {
+        const ledge = new THREE.Mesh(
+          new THREE.BoxGeometry(0.26, 0.26, roomDepth),
+          ledgeMat
+        );
+        ledge.position.set(side * (roomWidth / 2 - 0.12), dadoHeight, sideCenterZ);
+        scene.add(ledge);
+      }
+
+      const pilasterCount = 36;
+      const pilasters = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.32, roomHeight, 0.55),
+        new THREE.MeshStandardMaterial({
+          color: "#252930",
+          roughness: 0.85
+        }),
+        pilasterCount * 2
+      );
+      let pilasterIdx = 0;
+      for (let i = 0; i < pilasterCount; i++) {
+        const pz = hallwayEntranceZ - (i + 0.5) * (roomDepth / pilasterCount);
+        for (const side of [-1, 1]) {
+          tileTransform.position.set(side * (roomWidth / 2 - 0.14), roomHeight / 2, pz);
+          tileTransform.rotation.set(0, 0, 0);
+          tileTransform.scale.set(1, 1, 1);
+          tileTransform.updateMatrix();
+          pilasters.setMatrixAt(pilasterIdx++, tileTransform.matrix);
+        }
+      }
+      pilasters.instanceMatrix.needsUpdate = true;
+      scene.add(pilasters);
+
+      // 3. Hanging & Wall-Mounted Black Electrical Cable Bundles
+      const wallCableMat = new THREE.MeshStandardMaterial({
+        color: "#111317",
+        roughness: 0.48,
+        metalness: 0.25
+      });
+      for (let b = 0; b < 32; b++) {
+        const side = nextWallValue() < 0.68 ? 1 : -1;
+        const startZ = hallwayEntranceZ - 3 - nextWallValue() * (roomDepth - 14);
+        const spanZ = 5 + nextWallValue() * 8;
+        const baseY = roomHeight - (0.3 + nextWallValue() * 1.4);
+        const sag = 0.6 + nextWallValue() * 1.5;
+
+        for (let strand = 0; strand < 3; strand++) {
+          const offsetY = strand * 0.11;
+          const offsetX = side * (roomWidth / 2 - 0.16 - strand * 0.04);
+          const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(offsetX, baseY - offsetY, startZ),
+            new THREE.Vector3(offsetX - side * 0.12, baseY - sag - offsetY, startZ - spanZ * 0.35),
+            new THREE.Vector3(offsetX - side * 0.08, baseY - sag * 0.85 - offsetY, startZ - spanZ * 0.7),
+            new THREE.Vector3(offsetX, baseY + 0.15 - offsetY, startZ - spanZ)
+          ]);
+          const cable = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 18, 0.028, 6, false),
+            wallCableMat
+          );
+          scene.add(cable);
+        }
+      }
+
+      // 4. Temporal Glitch Photos (Loaded from ./photos/1.jpeg .. ./photos/10.jpeg)
+      function createMissingPhotoFallback(label) {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 288;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#161b24";
+        ctx.fillRect(0, 0, 512, 288);
+        ctx.strokeStyle = "#00f0ff";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(12, 12, 488, 264);
+        ctx.fillStyle = "#e8f6ff";
+        ctx.font = "bold 24px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(label, 256, 132);
+        ctx.font = "16px monospace";
+        ctx.fillStyle = "#88aacc";
+        ctx.fillText("Place 1.jpeg .. 10.jpeg in ./photos/", 256, 168);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      const textureLoader = new THREE.TextureLoader();
+      const glitchPhotoMaterials = [];
+
+      function createGlitchPhotoMaterial(texture, accentColor, seedOffset) {
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: {
+            uMap: { value: texture },
+            uTime: { value: 0 },
+            uSeed: { value: seedOffset },
+            uAccent: { value: accentColor }
+          },
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform sampler2D uMap;
+            uniform float uTime;
+            uniform float uSeed;
+            uniform vec3 uAccent;
+            varying vec2 vUv;
+
+            float hash(vec2 p) {
+              return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+            }
+
+            void main() {
+              vec2 uv = vUv;
+              float t = uTime + uSeed;
+
+              // Periodic horizontal digital tear bursts
+              float burst = step(0.76, sin(t * 2.3 + sin(t * 5.7)));
+              float band = floor(uv.y * 28.0 + floor(t * 14.0));
+              float bandNoise = hash(vec2(band, floor(t * 12.0)));
+              float tear = (bandNoise - 0.5) * 0.14 * burst * step(0.68, bandNoise);
+
+              // Subtle continuous micro-jitter on thin scan strips
+              float microLine = step(0.94, hash(vec2(floor(uv.y * 95.0), floor(t * 20.0))));
+              tear += (hash(vec2(uv.y, t)) - 0.5) * 0.04 * microLine;
+
+              vec2 sampleUv = vec2(clamp(uv.x + tear, 0.002, 0.998), uv.y);
+
+              // RGB chromatic aberration split (stronger near edges & during glitch bursts)
+              vec2 edgeDist = abs(uv - 0.5) * 2.0;
+              float edgeFactor = max(edgeDist.x, edgeDist.y);
+              float rgbShift = 0.0045 + 0.014 * burst + 0.008 * pow(edgeFactor, 2.5);
+
+              float r = texture2D(uMap, vec2(min(sampleUv.x + rgbShift, 0.999), sampleUv.y)).r;
+              float g = texture2D(uMap, sampleUv).g;
+              float b = texture2D(uMap, vec2(max(sampleUv.x - rgbShift, 0.001), sampleUv.y)).b;
+              vec3 col = vec3(r, g, b);
+
+              // Fine CRT / temporal projection scanlines
+              float scanline = 0.91 + 0.09 * sin(uv.y * 320.0 + t * 8.0);
+              col *= scanline;
+
+              // Occasional bright RGB static bar flash
+              float staticBar = step(0.965, hash(vec2(floor(uv.y * 42.0), floor(t * 18.0)))) * burst;
+              col = mix(col, uAccent * 1.45, staticBar * 0.65);
+
+              // Feathered ragged edge mask so photos bleed into the concrete wall
+              float maskX = smoothstep(0.0, 0.075, uv.x) * smoothstep(1.0, 0.925, uv.x);
+              float maskY = smoothstep(0.0, 0.075, uv.y) * smoothstep(1.0, 0.925, uv.y);
+              float edgeNoise = (hash(floor(uv * vec2(32.0, 64.0)) + floor(t * 6.0)) - 0.5) * 0.08;
+              float alpha = clamp(maskX * maskY + edgeNoise * (1.0 - maskX * maskY), 0.0, 1.0);
+
+              // Luminous temporal border rim that triggers subtle bloom
+              float rim = smoothstep(0.84, 0.985, edgeFactor) * maskX * maskY;
+              col += uAccent * rim * (0.42 + 0.28 * sin(t * 3.5));
+
+              gl_FragColor = vec4(col, alpha * 0.95);
+            }
+          `
+        });
+        glitchPhotoMaterials.push(mat);
+        return mat;
+      }
+
+      const photoEntries = photoFiles.map((item, idx) => {
+        const fallbackTex = createMissingPhotoFallback(item.label);
+        const mat = createGlitchPhotoMaterial(fallbackTex, item.accent, idx * 13.7);
+        const entry = {
+          mat,
+          aspect: idx === 6 ? 0.68 : 1.77, // #7 (Obama Mona Lisa) defaults to vertical portrait
+          meshes: []
+        };
+
+        textureLoader.load(
+          item.src,
+          (loadedTex) => {
+            loadedTex.colorSpace = THREE.SRGBColorSpace;
+            loadedTex.anisotropy = 8;
+            mat.uniforms.uMap.value = loadedTex;
+            if (loadedTex.image && loadedTex.image.width && loadedTex.image.height) {
+              entry.aspect = loadedTex.image.width / loadedTex.image.height;
+              for (const mesh of entry.meshes) {
+                const baseHeight = mesh.userData.baseHeight;
+                mesh.scale.set(baseHeight * entry.aspect, baseHeight, 1);
+              }
+            }
+          },
+          undefined,
+          () => {
+            // Keeps clean labeled fallback texture if file isn't in ./photos/ yet
+          }
+        );
+
+        return entry;
+      });
+
+      // Place each photo once, alternating between the corridor walls.
+      photoEntries.forEach((entry, index) => {
+        const z = hallwayEntranceZ - photoSpacingZ * (index + 1.5);
+        const side = index % 2 === 0 ? -1 : 1;
+        const isPortrait = entry.aspect < 1.0;
+        const baseHeight = isPortrait ? 5.6 : 4.65;
+
+        const photoMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(1, 1),
+          entry.mat
+        );
+        photoMesh.userData.baseHeight = baseHeight;
+        photoMesh.scale.set(baseHeight * entry.aspect, baseHeight, 1);
+        photoMesh.position.set(
+          side * (roomWidth / 2 - 0.24),
+          dadoHeight + 0.55 + baseHeight * 0.5,
+          z
+        );
+        photoMesh.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+        scene.add(photoMesh);
+        entry.meshes.push(photoMesh);
+
+        // Subtle backing dark halo so bright wall concrete doesn't wash out darker paintings
+        const backingHalo = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.06, 1.06),
+          new THREE.MeshBasicMaterial({
+            color: "#06080c",
+            transparent: true,
+            opacity: 0.45,
+            depthWrite: false
+          })
+        );
+        backingHalo.scale.copy(photoMesh.scale);
+        backingHalo.position.copy(photoMesh.position);
+        backingHalo.position.x -= side * 0.02;
+        backingHalo.rotation.copy(photoMesh.rotation);
+        scene.add(backingHalo);
+
+      });
+
+      // 5. Wall Neon Accent Light Tubes
+      const warmTubeMat = new THREE.MeshStandardMaterial({
+        color: "#fff2dc",
+        emissive: "#ffb35c",
+        emissiveIntensity: 3.0,
+        roughness: 0.2
+      });
+      const violetTubeMat = new THREE.MeshStandardMaterial({
+        color: "#f6e6ff",
+        emissive: "#b84dff",
+        emissiveIntensity: 3.3,
+        roughness: 0.2
+      });
+      const cyanTubeMat = new THREE.MeshStandardMaterial({
+        color: "#e0fbff",
+        emissive: "#1ee3ff",
+        emissiveIntensity: 3.3,
+        roughness: 0.2
+      });
+
+      const neonBarGeo = new THREE.CylinderGeometry(0.05, 0.05, 4.2, 8);
+      const sectionStep = 48;
+      for (let z = hallwayEntranceZ - 14; z > hallwayEndZ + 25; z -= sectionStep) {
+        const warmBar = new THREE.Mesh(neonBarGeo, warmTubeMat);
+        warmBar.position.set(-roomWidth / 2 + 0.16, 10.6, z);
+        warmBar.rotation.set(Math.PI / 2 - 0.15, 0, 0);
+        scene.add(warmBar);
+
+        const violetBar = new THREE.Mesh(neonBarGeo, violetTubeMat);
+        violetBar.position.set(-roomWidth / 2 + 0.16, 10.5, z - 24);
+        violetBar.rotation.set(Math.PI / 2 - 0.22, 0, 0);
+        scene.add(violetBar);
+
+        const cyanBar = new THREE.Mesh(neonBarGeo, cyanTubeMat);
+        cyanBar.position.set(roomWidth / 2 - 0.16, 10.5, z - 12);
+        cyanBar.rotation.set(Math.PI / 2 + 0.22, 0, 0);
+        scene.add(cyanBar);
+      }
+
+      // 6. Horizontal RGB Glitch Tears on the Walls
+      const wallGlitchCount = 220;
+      const wallGlitches = new THREE.InstancedMesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          color: "#ffffff",
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        }),
+        wallGlitchCount
+      );
+      const wallGlitchData = [];
+      for (let i = 0; i < wallGlitchCount; i++) {
+        const side = nextWallValue() < 0.58 ? -1 : 1;
+        const gz = hallwayEntranceZ - 2 - nextWallValue() * (roomDepth - 8);
+        const isLowerDado = nextWallValue() < 0.65;
+        const gy = isLowerDado
+          ? 0.4 + nextWallValue() * (dadoHeight - 0.5)
+          : dadoHeight + 0.6 + nextWallValue() * (roomHeight - dadoHeight - 1.0);
+        const gw = 0.8 + nextWallValue() * 3.8;
+        const gh = 0.05 + nextWallValue() * 0.22;
+
+        wallGlitchData.push({
+          side,
+          y: gy,
+          z: gz,
+          w: gw,
+          h: gh,
+          phase: nextWallValue() * Math.PI * 2,
+          speed: 4 + nextWallValue() * 8
+        });
+
+        tileTransform.position.set(side * (roomWidth / 2 - 0.15), gy, gz);
+        tileTransform.rotation.set(0, side < 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+        tileTransform.scale.set(gw, gh, 1);
+        tileTransform.updateMatrix();
+        wallGlitches.setMatrixAt(i, tileTransform.matrix);
+        wallGlitches.setColorAt(
+          i,
+          new THREE.Color(glitchPalette[Math.floor(nextWallValue() * glitchPalette.length)]).multiplyScalar(1.6)
+        );
+      }
+      wallGlitches.instanceMatrix.needsUpdate = true;
+      wallGlitches.instanceColor.needsUpdate = true;
+      scene.add(wallGlitches);
+
+      // 7. End-of-Hall Dissolving Pixelated Golden-White & Cyan Vortex Core
+      const endWallBacking = new THREE.Mesh(
+        new THREE.PlaneGeometry(roomWidth, roomHeight),
+        new THREE.MeshBasicMaterial({ color: "#090c12" })
+      );
+      endWallBacking.position.set(0, roomHeight / 2, hallwayEndZ - 0.2);
+      scene.add(endWallBacking);
+
+      const vortexCols = 32;
+      const vortexRows = 18;
+      const vortexMesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.72, 0.68, 0.35),
+        new THREE.MeshBasicMaterial({ color: "#ffffff" }),
+        vortexCols * vortexRows
+      );
+      const vortexBlocks = [];
+      let vIdx = 0;
+      for (let r = 0; r < vortexRows; r++) {
+        for (let c = 0; c < vortexCols; c++) {
+          const nx = (c - (vortexCols - 1) / 2) / ((vortexCols - 1) / 2);
+          const ny = (r - (vortexRows - 1) / 2) / ((vortexRows - 1) / 2);
+          const dist = Math.hypot(nx * 1.1, ny);
+          const vx = (c - (vortexCols - 1) / 2) * 0.76;
+          const vy = 0.4 + r * 0.7;
+          const vz = hallwayEndZ + (1 - Math.min(dist, 1)) * 1.4 + (nextWallValue() - 0.5) * 0.6;
+
+          vortexBlocks.push({
+            x: vx,
+            y: vy,
+            z: vz,
+            dist,
+            phase: nextWallValue() * Math.PI * 2
+          });
+
+          tileTransform.position.set(vx, vy, vz);
+          tileTransform.rotation.set(0, 0, 0);
+          tileTransform.scale.set(1, 1, 1);
+          tileTransform.updateMatrix();
+          vortexMesh.setMatrixAt(vIdx, tileTransform.matrix);
+
+          const col = new THREE.Color();
+          if (dist < 0.38) {
+            col.set("#fff6d6").multiplyScalar(3.4);
+          } else if (dist < 0.72) {
+            col.set(nextWallValue() > 0.35 ? "#ffbe3b" : "#1ee3ff").multiplyScalar(2.4);
+          } else {
+            col.set(nextWallValue() > 0.5 ? "#00b8ff" : "#1c2638").multiplyScalar(dist < 0.92 ? 1.5 : 0.7);
+          }
+          vortexMesh.setColorAt(vIdx, col);
+          vIdx++;
+        }
+      }
+      vortexMesh.instanceMatrix.needsUpdate = true;
+      vortexMesh.instanceColor.needsUpdate = true;
+      scene.add(vortexMesh);
+
+      // 8. Dark Industrial Ceiling Base + Glowing Overhead Fluorescent Strips
+      const ceiling = new THREE.Mesh(
+        new THREE.PlaneGeometry(roomWidth, roomDepth),
+        new THREE.MeshStandardMaterial({
+          color: "#161920",
+          roughness: 0.92,
+          side: THREE.DoubleSide
+        })
+      );
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.set(0, roomHeight, sideCenterZ);
+      scene.add(ceiling);
+
+      const ceilingFixtureMat = new THREE.MeshStandardMaterial({
+        color: "#e8f6ff",
+        emissive: "#b8e4ff",
+        emissiveIntensity: 3.0,
+        roughness: 0.2
+      });
+      const ceilingLightGeo = new THREE.BoxGeometry(5.8, 0.14, 0.36);
+
+      // 9. Multi-Zone Cinematic Lighting
+      scene.add(new THREE.HemisphereLight("#283448", "#0d1016", 0.7));
+
+      for (let z = hallwayEntranceZ - 16; z > hallwayEndZ + 20; z -= sectionStep) {
+        const strip = new THREE.Mesh(ceilingLightGeo, ceilingFixtureMat);
+        strip.position.set(0, roomHeight - 0.08, z);
+        scene.add(strip);
+
+        const overheadLight = new THREE.PointLight("#cce6ff", 28, 38, 1.6);
+        overheadLight.position.set(0, roomHeight - 0.6, z);
+        scene.add(overheadLight);
+
+        const warmLight = new THREE.PointLight("#ff9d47", 22, 28, 1.7);
+        warmLight.position.set(-roomWidth / 2 + 2.5, 5.2, z - 4);
+        scene.add(warmLight);
+
+        const cyanLight = new THREE.PointLight("#24d8ff", 24, 28, 1.65);
+        cyanLight.position.set(roomWidth / 2 - 2.5, 5.2, z - 18);
+        scene.add(cyanLight);
+
+        const violetLight = new THREE.PointLight("#b64aff", 22, 28, 1.65);
+        violetLight.position.set(-roomWidth / 2 + 2.5, 5.2, z - 30);
+        scene.add(violetLight);
+      }
+
+      const endCoreLight = new THREE.PointLight("#ffcf6e", 140, 95, 1.4);
+      endCoreLight.position.set(0, roomHeight * 0.48, hallwayEndZ + 4);
+      scene.add(endCoreLight);
+      // --- WALLS, GLITCH PHOTOS & GLOWING LIGHTING END ---
+
+      const pressedKeys = new Set();
+      const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+      window.addEventListener("keydown", (event) => {
+        if (movementKeys.has(event.code)) {
+          pressedKeys.add(event.code);
+          event.preventDefault();
+        }
+      }, true);
+      window.addEventListener("keyup", (event) => {
+        pressedKeys.delete(event.code);
+      }, true);
+      window.addEventListener("blur", () => {
+        if (document.pointerLockElement !== renderer.domElement) {
+          pressedKeys.clear();
+        }
+      });
+
+      document.addEventListener("pointerlockchange", () => {
+        if (document.pointerLockElement !== renderer.domElement) {
+          pressedKeys.clear();
+        }
+      });
+
+      const clock = new THREE.Clock();
+      const forward = new THREE.Vector3();
+      const right = new THREE.Vector3();
+      const movement = new THREE.Vector3();
+      const worldUp = new THREE.Vector3(0, 1, 0);
+      const wallStopZ = hallwayEndZ + 2.5;
+      let gaitPhase = 0;
+      let walkingWeight = 0;
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const delta = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+
+        // Update glitch photo shaders
+        for (let i = 0; i < glitchPhotoMaterials.length; i++) {
+          glitchPhotoMaterials[i].uniforms.uTime.value = elapsed;
+        }
+
+        // Animate floor glitch strips
+        for (let i = 0; i < glitchBaseData.length; i++) {
+          const g = glitchBaseData[i];
+          const jitter = Math.sin(elapsed * g.speed + g.phase) > 0.72
+            ? Math.sin(elapsed * 37 + g.phase) * 0.25
+            : 0;
+          glitchTransform.position.set(g.x + jitter, 0.008, g.z);
+          glitchTransform.rotation.set(-Math.PI / 2, 0, 0);
+          glitchTransform.scale.set(g.w, g.d, 1);
+          glitchTransform.updateMatrix();
+          floorGlitches.setMatrixAt(i, glitchTransform.matrix);
+        }
+        floorGlitches.instanceMatrix.needsUpdate = true;
+
+        // Animate wall RGB glitch tears
+        for (let i = 0; i < wallGlitchData.length; i++) {
+          const wg = wallGlitchData[i];
+          const jitterZ = Math.sin(elapsed * wg.speed + wg.phase) > 0.68
+            ? Math.sin(elapsed * 41 + wg.phase) * 0.35
+            : 0;
+          tileTransform.position.set(wg.side * (roomWidth / 2 - 0.15), wg.y, wg.z + jitterZ);
+          tileTransform.rotation.set(0, wg.side < 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+          tileTransform.scale.set(wg.w, wg.h, 1);
+          tileTransform.updateMatrix();
+          wallGlitches.setMatrixAt(i, tileTransform.matrix);
+        }
+        wallGlitches.instanceMatrix.needsUpdate = true;
+
+        // Subtle pulse on end-of-hall pixelated temporal vortex
+        for (let i = 0; i < vortexBlocks.length; i++) {
+          const vb = vortexBlocks[i];
+          const pulseZ = vb.z + Math.sin(elapsed * 3.2 + vb.phase) * 0.28 * (1 - Math.min(vb.dist, 1));
+          tileTransform.position.set(vb.x, vb.y, pulseZ);
+          tileTransform.rotation.set(0, 0, 0);
+          tileTransform.scale.set(1, 1, 1);
+          tileTransform.updateMatrix();
+          vortexMesh.setMatrixAt(i, tileTransform.matrix);
+        }
+        vortexMesh.instanceMatrix.needsUpdate = true;
+
+        cameraRotation.set(cameraPitch, cameraYaw, 0, "YXZ");
+        camera.quaternion.setFromEuler(cameraRotation);
+        camera.getWorldDirection(forward);
+        forward.y = 0;
+        forward.normalize();
+        right.crossVectors(forward, worldUp).normalize();
+        movement.set(0, 0, 0);
+        const forwardInput = Number(pressedKeys.has("KeyW")) - Number(pressedKeys.has("KeyS"));
+        const strafeInput = Number(pressedKeys.has("KeyD")) - Number(pressedKeys.has("KeyA"));
+        movement.addScaledVector(forward, forwardInput);
+        movement.addScaledVector(right, strafeInput);
+
+        const isWalking = movement.lengthSq() > 0;
+        if (isWalking) {
+          movement.normalize();
+          camera.position.addScaledVector(movement, 12 * delta);
+          gaitPhase += delta * 9;
+          camera.position.x = THREE.MathUtils.clamp(
+            camera.position.x,
+            -roomWidth / 2 + 0.8,
+            roomWidth / 2 - 0.8
+          );
+          camera.position.z = THREE.MathUtils.clamp(
+            camera.position.z,
+            wallStopZ,
+            hallwayEntranceZ - 1.2
+          );
+        }
+
+        walkingWeight = THREE.MathUtils.damp(
+          walkingWeight,
+          isWalking ? 1 : 0,
+          isWalking ? 10 : 7,
+          delta
+        );
+        camera.position.y = cameraBaseHeight
+          + Math.abs(Math.sin(gaitPhase)) * 0.065 * walkingWeight;
+        cameraRotation.set(
+          THREE.MathUtils.clamp(
+            cameraPitch + Math.sin(gaitPhase * 2) * 0.008 * walkingWeight,
+            -Math.PI / 2 + 0.05,
+            Math.PI / 2 - 0.05
+          ),
+          cameraYaw,
+          Math.sin(gaitPhase) * 0.012 * walkingWeight
+            - strafeInput * 0.018 * walkingWeight,
+          "YXZ"
+        );
+        camera.quaternion.setFromEuler(cameraRotation);
+        composer.render();
+      }
+
+      animate();
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+        bloomPass.resolution.set(window.innerWidth, window.innerHeight);
+      });
+    </script>
+  </body>
+</html>
